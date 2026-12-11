@@ -1,5 +1,5 @@
 ========================================================================
-           WiFi Security Toolkit — Enterprise Edition v2.0.1            
+           WiFi Security Toolkit — Enterprise Edition v2.0.2            
 ========================================================================
 Environment: Ubuntu Linux
 Authorized use only: assess networks you own or have explicit permission to test.

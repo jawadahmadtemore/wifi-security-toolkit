@@ -1,6 +1,6 @@
 # WiFi Security Toolkit — Enterprise Edition
 
-![Version](https://img.shields.io/badge/version-2.0.1-blue)
+![Version](https://img.shields.io/badge/version-2.0.2-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -18,7 +18,7 @@ reports.
 Repository placeholder:
 
 ```text
-https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit
+https://github.com/jawadahmadtemore/wifi-security-toolkit
 ```
 
 ## Features
@@ -93,7 +93,7 @@ events, and vulnerability history. Passwords and API keys are not included.
 Terminal menu sample: [`docs/assets/menu.txt`](docs/assets/menu.txt)
 
 ```text
-WiFi Security Toolkit — Enterprise Edition v2.0.1
+WiFi Security Toolkit — Enterprise Edition v2.0.2
 [1] WiFi Scanner
 [2] Network Analyzer
 [3] WiFi Security Audit
@@ -142,7 +142,7 @@ recommended. Copy the ZIP to Downloads, then run:
 termux-setup-storage
 cd ~/storage/downloads
 pkg install -y unzip
-unzip -o WIFI-SECURITY-TOOLKIT-v2.0.1.zip
+unzip -o WIFI-SECURITY-TOOLKIT-v2.0.2.zip
 cp -r WIFI-SECURITY-TOOLKIT ~/
 cd ~/WIFI-SECURITY-TOOLKIT
 bash install.sh
@@ -159,7 +159,7 @@ For WiFi scanning:
 ### Kali Linux
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+git clone https://github.com/jawadahmadtemore/wifi-security-toolkit.git
 cd wifi-security-toolkit
 chmod +x install.sh
 ./install.sh
@@ -169,7 +169,7 @@ chmod +x install.sh
 ### Ubuntu
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+git clone https://github.com/jawadahmadtemore/wifi-security-toolkit.git
 cd wifi-security-toolkit
 chmod +x install.sh
 ./install.sh
@@ -179,7 +179,7 @@ chmod +x install.sh
 ### Debian
 
 ```bash
-git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+git clone https://github.com/jawadahmadtemore/wifi-security-toolkit.git
 cd wifi-security-toolkit
 chmod +x install.sh
 ./install.sh
@@ -198,7 +198,7 @@ ZIP/update package in Termux:
 
 ```bash
 cd ~/WIFI-SECURITY-TOOLKIT
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.1-update.zip
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2-update.zip
 bash install.sh
 python main.py
 ```
@@ -337,7 +337,7 @@ WIFI-SECURITY-TOOLKIT/
 ├── .github/workflows/ci.yml
 ├── docs/
 │   ├── AUDIT_ENTERPRISE.md
-│   ├── RELEASE_NOTES_v2.0.1.md
+│   ├── RELEASE_NOTES_v2.0.2.md
 │   └── assets/menu.txt
 ├── modules/
 │   ├── core.py

@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable, Optional
 from .common import CONFIG_DIR, PROJECT_ROOT, command_exists, detect_platform, is_termux
 
 
-VERSION = "2.0.1"
+VERSION = "2.0.2"
 DATA_DIR = PROJECT_ROOT / "data"
 LOG_DIR = PROJECT_ROOT / "logs"
 BACKUP_DIR = PROJECT_ROOT / "backups"

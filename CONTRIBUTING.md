@@ -9,7 +9,7 @@ Thank you for improving WiFi Security Toolkit.
 - Preserve existing modules and backward-compatible CLI flags where practical.
 - Clearly report unsupported platform features as `[NOT SUPPORTED ON THIS PLATFORM]`.
 - Never commit secrets, API keys, personal network data, reports, databases, logs, or backups.
-- Use placeholders such as `YOUR_GITHUB_USERNAME` in documentation examples.
+- Do not include personal email addresses, tokens, or private network data in documentation or examples.
 
 ## Development
 

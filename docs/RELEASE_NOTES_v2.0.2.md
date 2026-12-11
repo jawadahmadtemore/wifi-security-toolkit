@@ -1,4 +1,4 @@
-# WiFi Security Toolkit v2.0.1 — Enterprise Edition
+# WiFi Security Toolkit v2.0.2 — Enterprise Edition
 
 ## Highlights
 
@@ -28,7 +28,7 @@ Termux ZIP update:
 
 ```bash
 cd ~/WIFI-SECURITY-TOOLKIT
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.1-update.zip
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2-update.zip
 bash install.sh
 python main.py --version
 ```

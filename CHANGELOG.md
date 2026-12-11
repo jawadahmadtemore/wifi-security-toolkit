@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.2
+
+- Updated README repository and `git clone` links to the official project repository.
+
 ## v2.0.1
 
 - Simplified to an English-only interface and documentation.
