@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.0
+
+- Added WiFi Credential Security Auditor (menu 26, `--credential-audit`):
+  local-only candidate password analysis with aggregate reporting, and at
+  most one authorized connection attempt per run with explicit confirmation,
+  SSID re-entry, and a persisted cooldown. Passwords are never stored,
+  logged, or reported. Android Termux reports the connection test as
+  unsupported instead of faking success.
+
 ## v2.0.2
 
 - Updated README repository and `git clone` links to the official project repository.

@@ -18,3 +18,12 @@ Please do not publish exploit details, credentials, private network data, or per
 This project is defensive. It must not implement WiFi password guessing/cracking, credential harvesting, deauthentication, evil-twin attacks, unauthorized access, unauthorized interception, malware, or persistence.
 
 Active LAN/router/monitor device checks require explicit authorization and private-scope validation. API keys must come from environment variables and must never be stored, logged, or committed.
+
+## Credential auditor boundary
+
+The WiFi Credential Security Auditor analyzes candidate password lists
+locally only; list entries are never tested against a network. At most one
+user-provided password may be tested per run through a normal operating
+system connection attempt, after explicit authorization confirmation and
+SSID re-entry, subject to a persisted cooldown (minimum 60 seconds).
+Passwords and candidate values are never stored, logged, or reported.

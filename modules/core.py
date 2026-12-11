@@ -16,7 +16,7 @@ from typing import Any, Callable, Iterable, Optional
 from .common import CONFIG_DIR, PROJECT_ROOT, command_exists, detect_platform, is_termux
 
 
-VERSION = "2.0.2"
+VERSION = "2.1.0"
 DATA_DIR = PROJECT_ROOT / "data"
 LOG_DIR = PROJECT_ROOT / "logs"
 BACKUP_DIR = PROJECT_ROOT / "backups"
@@ -32,6 +32,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "log_level": "INFO",
     "monitor_interval_seconds": 5,
     "monitor_duration_seconds": 60,
+    "credential_audit": {"cooldown_seconds": 300, "max_attempts_per_run": 1},
     "notes": "No passwords, tokens, or credentials should be stored in this file.",
 }
 

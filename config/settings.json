@@ -1,5 +1,9 @@
 {
   "authorized_use_only": true,
+  "credential_audit": {
+    "cooldown_seconds": 300,
+    "max_attempts_per_run": 1
+  },
   "database_path": "data/toolkit.db",
   "device_discovery_max_hosts": 254,
   "language": "en",

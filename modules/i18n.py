@@ -29,6 +29,7 @@ TEXT = {
     "monitor": "Live Network Monitor",
     "backup": "Backup / Restore",
     "dependencies": "Dependency Checker",
+    "credential_audit": "WiFi Credential Security Auditor",
     "exit": "Exit",
     "select": "Select an option",
     "authorized": "Authorized use only: assess networks you own or have explicit permission to test.",

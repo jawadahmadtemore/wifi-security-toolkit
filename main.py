@@ -37,6 +37,14 @@ from modules.advanced import (
     speed_ping_dns_test,
 )
 from modules.backup import create_backup, restore_backup
+from modules.credential_auditor import (
+    analyze_candidate_passwords,
+    analyze_single_password,
+    attempt_single_connection,
+    check_rate_limit,
+    generate_credential_report,
+    network_summary,
+)
 from modules.core import (
     VERSION,
     CoreEngine,
@@ -91,7 +99,7 @@ def menu() -> None:
         ("13", "generator"), ("14", "qr"), ("15", "speed"), ("16", "history"),
         ("17", "topology"), ("18", "inventory"), ("19", "firewall"),
         ("20", "dns_security"), ("21", "tls"), ("22", "cve"), ("23", "monitor"),
-        ("24", "backup"), ("25", "dependencies"),
+        ("24", "backup"), ("25", "dependencies"), ("26", "credential_audit"),
     ]
     UI.menu(t("main_menu"), [(number, t(key)) for number, key in items], t("exit"))
 
@@ -414,6 +422,122 @@ def action_dependencies() -> None:
     print_key_values(dependency_report())
 
 
+def action_credential_audit(candidate_file: str | None = None, force_report: bool = False) -> None:
+    """WiFi Credential Security Auditor.
+
+    Candidate lists are analyzed locally only and are never tested against
+    a network. At most one password may be tested per run, after explicit
+    authorization, subject to a persisted cooldown.
+    """
+    UI.heading(t("credential_audit"))
+    print(
+        "Candidate password lists are analyzed LOCALLY ONLY and are never "
+        "tested against a network.\n"
+        "Only ONE password you provide may be tested, once, on a network "
+        "you own or are explicitly authorized to test."
+    )
+    networks, messages = scan_wifi()
+    display_networks(networks, messages)
+    if not networks:
+        return
+    try:
+        choice = input("Select network number: ").strip()
+        network = networks[int(choice) - 1]
+    except (ValueError, IndexError, EOFError):
+        UI.error("Invalid network number.")
+        return
+    summary = network_summary(network)
+    print_key_values({"selected_network": summary})
+
+    candidate_analysis = None
+    path_text = candidate_file
+    if not path_text and ask_yes_no(
+        "Analyze a candidate password file locally (never tested against the network)?",
+        default=False,
+    ):
+        path_text = input("Candidate file path: ").strip()
+    if path_text:
+        try:
+            candidate_analysis = analyze_candidate_passwords(
+                Path(path_text).expanduser(), ssid=summary["ssid"]
+            )
+            print_key_values({"candidate_analysis_local_only": candidate_analysis})
+        except OSError as exc:
+            UI.error(f"Could not read candidate file: {exc}")
+
+    single_analysis = None
+    attempt_result = None
+    if ask_yes_no(
+        "Test ONE password you own with a single authorized connection attempt?",
+        default=False,
+    ):
+        rate = check_rate_limit(DATABASE, CORE.config.all())
+        if not rate["allowed"]:
+            UI.warning(
+                f"Cooldown active: wait {rate['wait_seconds']} seconds before "
+                "another single attempt. No attempt was made."
+            )
+            attempt_result = {
+                "status": "rate_limited", "attempts_made": 0,
+                "message": f"Cooldown active; wait {rate['wait_seconds']} seconds.",
+                "platform": "termux" if summary.get("source") == "Termux:API" else "linux",
+            }
+        else:
+            print(
+                "Type AUTHORIZED only if you own this network or have explicit "
+                "permission to test it."
+            )
+            confirmation = input("Type AUTHORIZED: ").strip()
+            ssid_retyped = input(f"Re-type the selected SSID exactly ({summary['ssid']}): ").strip()
+            if confirmation != "AUTHORIZED" or ssid_retyped != summary["ssid"]:
+                UI.error("Authorization not confirmed. No attempt was made.")
+                attempt_result = {
+                    "status": "refused", "attempts_made": 0,
+                    "message": "Authorization confirmation/SSID re-entry failed.",
+                    "platform": "unknown",
+                }
+            else:
+                try:
+                    password = getpass.getpass("Enter the ONE password to test (hidden): ")
+                except (EOFError, KeyboardInterrupt):
+                    print("\nCancelled. No attempt was made.")
+                    password = ""
+                if password:
+                    single_analysis = analyze_single_password(password, summary["ssid"])
+                    print_key_values({"single_password_analysis": single_analysis})
+                    attempt_result = attempt_single_connection(
+                        network,
+                        password,
+                        authorized=True,
+                        ssid_retyped=ssid_retyped,
+                        database=DATABASE,
+                        config=CORE.config.all(),
+                    )
+                    password = ""
+                    status = attempt_result["status"]
+                    if status == "success":
+                        print(f"{Colors.GREEN}SUCCESS: {attempt_result['message']}{Colors.RESET}")
+                    elif status in {"failure", "error"}:
+                        print(f"{Colors.RED}FAILED: {attempt_result['message']}{Colors.RESET}")
+                    else:
+                        UI.warning(attempt_result["message"])
+                    CORE.events.emit(
+                        "credential_audit_attempt",
+                        {"status": status, "attempts_made": attempt_result["attempts_made"]},
+                    )
+
+    if force_report or ask_yes_no("Generate credential audit report (no passwords included)?", default=True):
+        markdown_path, json_path, _ = generate_credential_report(
+            network,
+            candidate_analysis=candidate_analysis,
+            single_analysis=single_analysis,
+            attempt_result=attempt_result,
+        )
+        print(f"{Colors.GREEN}Credential audit report created.{Colors.RESET}")
+        print(f"Markdown: {markdown_path}")
+        print(f"JSON:     {json_path}")
+
+
 def register_enterprise_modules() -> None:
     specs = [
         ModuleSpec("topology", "Network topology", action_topology),
@@ -425,6 +549,8 @@ def register_enterprise_modules() -> None:
         ModuleSpec("monitor", "Live network monitor", action_monitor),
         ModuleSpec("backup", "Backup/restore", action_backup),
         ModuleSpec("dependencies", "Dependency checker", action_dependencies),
+        ModuleSpec("credential-audit", "WiFi credential security auditor",
+                   action_credential_audit, requires_authorization=True),
     ]
     for spec in specs:
         CORE.modules.register(spec)
@@ -463,6 +589,7 @@ ACTIONS: dict[str, Callable[[], None]] = {
     ),
     "24": action_backup,
     "25": action_dependencies,
+    "26": action_credential_audit,
 }
 
 
@@ -471,7 +598,7 @@ def interactive() -> int:
     while True:
         menu()
         try:
-            choice = input(f"{Colors.CYAN}{t('select')} [0-25]: {Colors.RESET}").strip().lower()
+            choice = input(f"{Colors.CYAN}{t('select')} [0-26]: {Colors.RESET}").strip().lower()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             return 0
@@ -481,7 +608,7 @@ def interactive() -> int:
             return 0
         action = ACTIONS.get(choice)
         if action is None:
-            print(f"{Colors.RED}Invalid option. Choose 0-25.{Colors.RESET}")
+            print(f"{Colors.RED}Invalid option. Choose 0-26.{Colors.RESET}")
             continue
         try:
             action()
@@ -525,6 +652,12 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--restore", metavar="PATH", help="Restore a toolkit backup ZIP")
     group.add_argument("--csv-report", action="store_true", help="Generate reports including CSV export")
     group.add_argument("--dependencies", action="store_true", help="Show dependency report")
+    group.add_argument(
+        "--credential-audit",
+        action="store_true",
+        help="WiFi Credential Security Auditor (interactive; candidate lists are local-only, "
+        "at most one authorized connection attempt)",
+    )
     parser.add_argument(
         "--yes-authorized",
         action="store_true",
@@ -534,6 +667,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--duration", type=float, default=60, help="Monitor duration in seconds")
     parser.add_argument("--interval", type=float, default=5, help="Monitor interval in seconds")
     parser.add_argument("--monitor-devices", action="store_true", help="Include device discovery in monitor (requires --yes-authorized)")
+    parser.add_argument(
+        "--candidate-file",
+        metavar="PATH",
+        help="Candidate password file for LOCAL analysis only (never tested against a network); "
+        "with --credential-audit it pre-fills the candidate file",
+    )
+    parser.add_argument(
+        "--credential-report",
+        action="store_true",
+        help="Always generate the credential audit report (contains no passwords)",
+    )
     parser.add_argument(
         "--include-devices",
         action="store_true",
@@ -635,6 +779,15 @@ def main(argv: list[str] | None = None) -> int:
             print_key_values(restore_backup(Path(args.restore).expanduser()))
         elif args.dependencies:
             action_dependencies()
+        elif args.credential_audit:
+            action_credential_audit(
+                candidate_file=args.candidate_file,
+                force_report=args.credential_report,
+            )
+        elif args.candidate_file:
+            # Local-only candidate analysis without selecting a network.
+            analysis = analyze_candidate_passwords(Path(args.candidate_file).expanduser())
+            print_key_values({"candidate_analysis_local_only": analysis})
         else:
             return interactive()
     except KeyboardInterrupt:

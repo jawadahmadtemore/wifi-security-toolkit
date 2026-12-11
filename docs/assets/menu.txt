@@ -1,5 +1,5 @@
 ========================================================================
-           WiFi Security Toolkit — Enterprise Edition v2.0.2            
+           WiFi Security Toolkit — Enterprise Edition v2.1.0            
 ========================================================================
 Environment: Ubuntu Linux
 Authorized use only: assess networks you own or have explicit permission to test.
@@ -32,6 +32,7 @@ Main Menu
 [23] Live Network Monitor
 [24] Backup / Restore
 [25] Dependency Checker
+[26] WiFi Credential Security Auditor
 [0] Exit
 
-Select an option [0-25]: Goodbye. Stay safe and test only authorized networks.
+Select an option [0-26]: Goodbye. Stay safe and test only authorized networks.

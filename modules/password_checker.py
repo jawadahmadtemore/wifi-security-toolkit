@@ -192,3 +192,36 @@ def display_password_result(result: dict[str, Any]) -> None:
     for recommendation in result["recommendations"]:
         print(f"  - {recommendation}")
     print(f"\n{Colors.CYAN}{result['privacy']}{Colors.RESET}")
+
+
+def password_risk_flags(password: str, ssid: str | None = None) -> dict[str, Any]:
+    """Return boolean risk categories without returning the password itself.
+
+    Used by the credential auditor for aggregate reporting. The returned
+    dictionary contains only categories/counts, never password material.
+    """
+    lowered = (password or "").lower()
+    classes = {
+        "lowercase": bool(re.search(r"[a-z]", password or "")),
+        "uppercase": bool(re.search(r"[A-Z]", password or "")),
+        "digits": bool(re.search(r"\d", password or "")),
+        "symbols": bool(re.search(r"[^A-Za-z0-9\s]", password or "")),
+        "non_latin": bool(re.search(r"[^\x00-\x7f]", password or "")),
+    }
+    ssid_token = re.sub(r"[^a-z0-9]", "", (ssid or "").lower())
+    normalized = re.sub(r"[^a-z0-9]", "", lowered)
+    return {
+        "common_password": lowered in COMMON_PASSWORDS
+        or any(common in lowered for common in COMMON_PASSWORDS if len(common) >= 6),
+        "common_word": any(word in lowered for word in COMMON_WORDS),
+        "ssid_derived": bool(ssid_token and len(ssid_token) >= 3 and ssid_token in normalized),
+        "keyboard_sequence": any(sequence in lowered for sequence in KEYBOARD_SEQUENCES),
+        "repeated_characters": bool(re.search(r"(.)\1{2,}", password or "")),
+        "digits_only": bool(re.fullmatch(r"\d+", password or "")),
+        "date_or_phone_like": bool(
+            re.search(r"(19|20)\d{2}", password or "")
+            or re.fullmatch(r"\+?\d[\d\s-]{6,}\d", password or "")
+        ),
+        "character_classes": classes,
+        "character_class_count": sum(classes.values()),
+    }

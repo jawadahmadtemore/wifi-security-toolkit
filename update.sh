@@ -15,7 +15,7 @@ if [ -d .git ]; then
 else
   echo "[!] This is not a Git checkout."
   echo "Download the update ZIP and extract it inside this folder with:"
-  echo "  unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2-update.zip"
+  echo "  unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0-update.zip"
   echo "Your config, database, reports, logs, and backups are not overwritten by the update ZIP."
   exit 0
 fi

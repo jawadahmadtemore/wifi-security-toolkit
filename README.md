@@ -1,6 +1,6 @@
 # WiFi Security Toolkit — Enterprise Edition
 
-![Version](https://img.shields.io/badge/version-2.0.2-blue)
+![Version](https://img.shields.io/badge/version-2.1.0-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -66,6 +66,13 @@ vulnerability. Confirm vendor, model, version, and configuration first.
 - Bounded live monitoring: gateway availability, latency, bandwidth counters,
   DNS changes, optional authorized new-device checks, event logging.
 - Password strength checker and strong password generator.
+- WiFi Credential Security Auditor: scan/select a network, analyze a
+  candidate password list **locally only** (aggregate strength/common/
+  SSID-derived risk, never tested against a network), and optionally test
+  **one** password you own in a single authorized connection attempt
+  (Linux/NetworkManager; unsupported on Android Termux) with explicit
+  confirmation and a persisted cooldown. Passwords are never stored,
+  logged, or reported.
 - Own-WiFi QR payload/image.
 - Speed, ping, and DNS test.
 - Backup/restore with manifest, SHA-256 checks, and safe path validation.
@@ -93,7 +100,7 @@ events, and vulnerability history. Passwords and API keys are not included.
 Terminal menu sample: [`docs/assets/menu.txt`](docs/assets/menu.txt)
 
 ```text
-WiFi Security Toolkit — Enterprise Edition v2.0.2
+WiFi Security Toolkit — Enterprise Edition v2.1.0
 [1] WiFi Scanner
 [2] Network Analyzer
 [3] WiFi Security Audit
@@ -109,7 +116,7 @@ WiFi Security Toolkit — Enterprise Edition v2.0.2
 [23] Live Network Monitor
 [24] Backup / Restore
 [25] Dependency Checker
-[L] Language
+[26] WiFi Credential Security Auditor
 [0] Exit
 ```
 
@@ -151,12 +158,12 @@ python main.py
 If the repository is private, Git will ask for your GitHub username and a
 personal access token with repository access. Never share that token.
 
-ZIP alternative: copy `WIFI-SECURITY-TOOLKIT-v2.0.2.zip` to Downloads, then run:
+ZIP alternative: copy `WIFI-SECURITY-TOOLKIT-v2.1.0.zip` to Downloads, then run:
 
 ```bash
 termux-setup-storage
 pkg install -y unzip
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2.zip -d ~
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0.zip -d ~
 cd ~/WIFI-SECURITY-TOOLKIT
 bash install.sh
 python main.py
@@ -211,7 +218,7 @@ ZIP/update package in Termux:
 
 ```bash
 cd ~/WIFI-SECURITY-TOOLKIT
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2-update.zip
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0-update.zip
 bash install.sh
 python main.py
 ```
@@ -282,6 +289,9 @@ python main.py --cve "router model firmware"
 python main.py --backup
 python main.py --restore backups/wifi_security_toolkit_backup_YYYYMMDD_HHMMSS.zip
 python main.py --dependencies
+python main.py --credential-audit
+python main.py --credential-audit --candidate-file ~/candidates.txt --credential-report
+python main.py --candidate-file ~/candidates.txt
 ```
 
 ## Usage examples
@@ -322,6 +332,43 @@ unset NVD_API_KEY
 
 Never commit an API key to Git.
 
+### WiFi Credential Security Auditor
+
+Menu option `26`, or:
+
+```bash
+python main.py --credential-audit
+python main.py --candidate-file ~/candidates.txt
+```
+
+The auditor scans nearby networks (SSID, BSSID, signal, channel,
+encryption), lets you select one, and can analyze a candidate password
+file locally: strength distribution, length statistics, complexity, and
+common/SSID-derived/date-like risk counts. Candidate entries are **never**
+tested against a network and never appear in reports, logs, or the
+database. Files are capped at 1 MB / 10,000 lines.
+
+Optionally, the network owner may test **one** password in a single normal
+connection attempt. This requires typing `AUTHORIZED`, re-typing the SSID,
+and entering the password at a hidden prompt (never as a CLI argument).
+A persisted cooldown applies between attempts. On Linux with
+NetworkManager the secret is passed to `nmcli --ask` via stdin, not process
+arguments; NetworkManager may save a normal connection profile on success.
+On Android Termux, programmatic connection attempts are not available, so
+the module reports `[NOT SUPPORTED ON THIS PLATFORM]` and suggests manual
+verification in Android Wi-Fi settings. Open and hidden networks are refused.
+
+Configuration in `config/settings.json`:
+
+```json
+"credential_audit": {"cooldown_seconds": 300, "max_attempts_per_run": 1}
+```
+
+The cooldown has a hard minimum of 60 seconds and one attempt per run
+cannot be configured away. Reports are written to
+`reports/credential_audit_<timestamp>.md` and `.json` with aggregate
+metadata and the attempt outcome only — no passwords.
+
 ### Backup and restore
 
 ```bash
@@ -350,7 +397,7 @@ WIFI-SECURITY-TOOLKIT/
 ├── .github/workflows/ci.yml
 ├── docs/
 │   ├── AUDIT_ENTERPRISE.md
-│   ├── RELEASE_NOTES_v2.0.2.md
+│   ├── RELEASE_NOTES_v2.1.0.md
 │   └── assets/menu.txt
 ├── modules/
 │   ├── core.py
@@ -366,6 +413,7 @@ WIFI-SECURITY-TOOLKIT/
 │   ├── router_checker.py
 │   ├── password_checker.py
 │   ├── vulnerability.py
+│   ├── credential_auditor.py
 │   ├── monitoring.py
 │   ├── backup.py
 │   ├── report_generator.py
@@ -378,7 +426,8 @@ WIFI-SECURITY-TOOLKIT/
 ├── reports/
 └── tests/
     ├── test_toolkit.py
-    └── test_enterprise.py
+    ├── test_enterprise.py
+    └── test_credential_auditor.py
 ```
 
 ## Dependencies
