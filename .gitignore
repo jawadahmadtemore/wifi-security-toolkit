@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+reports/*
+!reports/.gitkeep
+config/scan_history.json
+config/known_devices.json
+*.zip
+.env
