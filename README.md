@@ -136,14 +136,27 @@ This toolkit does not require them.
 ### Android Termux
 
 Install **Termux** and **Termux:API** from the same source; F-Droid is
-recommended. Copy the ZIP to Downloads, then run:
+recommended. Then clone the repository and run the installer:
 
 ```bash
 termux-setup-storage
-cd ~/storage/downloads
+pkg install -y git
+cd ~
+git clone https://github.com/jawadahmadtemore/wifi-security-toolkit.git
+cd wifi-security-toolkit
+bash install.sh
+python main.py
+```
+
+If the repository is private, Git will ask for your GitHub username and a
+personal access token with repository access. Never share that token.
+
+ZIP alternative: copy `WIFI-SECURITY-TOOLKIT-v2.0.2.zip` to Downloads, then run:
+
+```bash
+termux-setup-storage
 pkg install -y unzip
-unzip -o WIFI-SECURITY-TOOLKIT-v2.0.2.zip
-cp -r WIFI-SECURITY-TOOLKIT ~/
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.2.zip -d ~
 cd ~/WIFI-SECURITY-TOOLKIT
 bash install.sh
 python main.py
