@@ -74,7 +74,7 @@ class CoreTests(unittest.TestCase):
             db = ToolkitDatabase(Path(tmp) / "toolkit.db")
             engine = CoreEngine(config=config, database=db)
             engine.events.emit("test_event", {"ok": True})
-            self.assertEqual(engine.status()["version"], "2.1.0")
+            self.assertEqual(engine.status()["version"], "2.1.1")
             self.assertEqual(db.summary()["counts"]["events"], 1)
 
 

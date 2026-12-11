@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.1
+
+- WiFi QR now asks whether to use the current connected WiFi (automatic SSID/security) or manual entry.
+- QR payload is no longer printed when the QR image is created.
+
 ## v2.1.0
 
 - Added WiFi Credential Security Auditor (menu 26, `--credential-audit`):

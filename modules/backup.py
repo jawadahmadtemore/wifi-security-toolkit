@@ -53,7 +53,7 @@ def create_backup(output_path: Path | None = None, root: Path = PROJECT_ROOT) ->
             archive.writestr(relative, data)
         manifest = {
             "format": "wifi-security-toolkit-backup",
-            "version": "2.1.0",
+            "version": "2.1.1",
             "created_at_utc": utc_now(),
             "files": manifest_files,
             "excludes": "Secrets, tokens, private keys, source code, and virtual environments are excluded.",

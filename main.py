@@ -29,6 +29,7 @@ from modules.advanced import (
     channel_recommendation,
     check_new_devices,
     create_wifi_qr,
+    current_connected_wifi_for_qr,
     enrich_devices,
     generate_password,
     save_scan_history,
@@ -271,7 +272,42 @@ def action_password_generator() -> None:
 
 def action_wifi_qr() -> None:
     UI.heading(t("qr"))
-    print("Enter only your own WiFi details. The password is used locally to create the QR payload/image.")
+    print("Create a QR code for your own WiFi. The password is used locally only.")
+    print("[1] Current connected WiFi (automatic SSID/security)")
+    print("[2] Enter WiFi details manually")
+    print("[0] Back")
+    try:
+        choice = input("Select an option [0-2]: ").strip()
+    except EOFError:
+        return
+    if choice == "0":
+        return
+    if choice == "1":
+        current = current_connected_wifi_for_qr()
+        if not current.get("connected"):
+            print(current.get("error") or "No currently connected WiFi was detected.")
+            print("Connect to your WiFi first, or choose manual entry.")
+            return
+        ssid = str(current["ssid"])
+        security = str(current.get("security") or "WPA")
+        print(f"Connected WiFi detected: {ssid}")
+        print(f"Security detected: {security}")
+        if security == "NOPASS":
+            password = ""
+        else:
+            print("Android does not expose the saved WiFi password to Termux.")
+            try:
+                password = getpass.getpass("Enter this WiFi password (hidden): ")
+            except EOFError:
+                password = ""
+            if not password:
+                print("Password is required to create the QR code.")
+                return
+        print_key_values(create_wifi_qr(ssid, password, security))
+        return
+    if choice != "2":
+        print("Invalid option. Choose 0-2.")
+        return
     try:
         ssid = input("WiFi name (SSID): ").strip()
     except EOFError:
@@ -281,7 +317,7 @@ def action_wifi_qr() -> None:
         print("SSID is required.")
         return
     try:
-        password = getpass.getpass("WiFi password: ")
+        password = getpass.getpass("WiFi password (hidden): ")
     except EOFError:
         password = ""
     try:
@@ -289,7 +325,6 @@ def action_wifi_qr() -> None:
     except EOFError:
         security = "WPA"
     print_key_values(create_wifi_qr(ssid, password, security))
-
 
 def action_speed() -> None:
     UI.heading(t("speed"))

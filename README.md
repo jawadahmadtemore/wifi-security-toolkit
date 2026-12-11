@@ -1,6 +1,6 @@
 # WiFi Security Toolkit — Enterprise Edition
 
-![Version](https://img.shields.io/badge/version-2.1.0-blue)
+![Version](https://img.shields.io/badge/version-2.1.1-blue)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
@@ -100,7 +100,7 @@ events, and vulnerability history. Passwords and API keys are not included.
 Terminal menu sample: [`docs/assets/menu.txt`](docs/assets/menu.txt)
 
 ```text
-WiFi Security Toolkit — Enterprise Edition v2.1.0
+WiFi Security Toolkit — Enterprise Edition v2.1.1
 [1] WiFi Scanner
 [2] Network Analyzer
 [3] WiFi Security Audit
@@ -158,12 +158,12 @@ python main.py
 If the repository is private, Git will ask for your GitHub username and a
 personal access token with repository access. Never share that token.
 
-ZIP alternative: copy `WIFI-SECURITY-TOOLKIT-v2.1.0.zip` to Downloads, then run:
+ZIP alternative: copy `WIFI-SECURITY-TOOLKIT-v2.1.1.zip` to Downloads, then run:
 
 ```bash
 termux-setup-storage
 pkg install -y unzip
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0.zip -d ~
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.1.zip -d ~
 cd ~/WIFI-SECURITY-TOOLKIT
 bash install.sh
 python main.py
@@ -218,7 +218,7 @@ ZIP/update package in Termux:
 
 ```bash
 cd ~/WIFI-SECURITY-TOOLKIT
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0-update.zip
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.1-update.zip
 bash install.sh
 python main.py
 ```
@@ -397,7 +397,7 @@ WIFI-SECURITY-TOOLKIT/
 ├── .github/workflows/ci.yml
 ├── docs/
 │   ├── AUDIT_ENTERPRISE.md
-│   ├── RELEASE_NOTES_v2.1.0.md
+│   ├── RELEASE_NOTES_v2.1.1.md
 │   └── assets/menu.txt
 ├── modules/
 │   ├── core.py

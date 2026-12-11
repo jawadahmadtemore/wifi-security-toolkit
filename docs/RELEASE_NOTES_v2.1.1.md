@@ -1,4 +1,4 @@
-# WiFi Security Toolkit v2.1.0 — Enterprise Edition
+# WiFi Security Toolkit v2.1.1 — Enterprise Edition
 
 ## New: WiFi Credential Security Auditor
 
@@ -29,7 +29,7 @@ Update ZIP in Termux:
 
 ```bash
 cd ~/wifi-security-toolkit-upload/WIFI-SECURITY-TOOLKIT
-unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.0-update.zip
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.1.1-update.zip
 bash install.sh
 python main.py
 ```

@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 from .common import CONFIG_DIR, REPORTS_DIR, Colors, print_key_values
 from .device_discovery import discover_devices
-from .network_analyzer import dns_lookup, gateway_detection, ping_host, tcp_connect
+from .network_analyzer import current_wifi_info, dns_lookup, gateway_detection, ping_host, tcp_connect
 from .security_audit import audit_network
 from .wifi_scanner import WifiNetwork, scan_wifi
 
@@ -230,13 +230,54 @@ def wifi_qr_payload(ssid: str, password: str, security: str = "WPA") -> str:
     return f"WIFI:T:{security};S:{_qr_escape(ssid)};P:{_qr_escape(password)};;"
 
 
+
+def current_connected_wifi_for_qr(info: dict[str, Any] | None = None,
+                                  networks: list[WifiNetwork] | None = None) -> dict[str, Any]:
+    """Detect the currently connected WiFi for QR creation.
+
+    Returns SSID/BSSID/security where the OS exposes them. The saved WiFi
+    password is never retrieved; Android does not expose it to Termux, so the
+    caller must ask the owner to type it once in a hidden prompt.
+    """
+    data = info if info is not None else current_wifi_info()
+    ssid = str(data.get("ssid") or data.get("SSID") or "").strip().strip('"')
+    bssid = str(data.get("bssid") or data.get("BSSID") or "").strip().lower()
+    security = str(data.get("security") or data.get("capabilities") or "").upper()
+    raw = str(data.get("active_connection_raw") or "")
+    if raw and not ssid:
+        parts = raw.split(":")
+        # nmcli terse: ACTIVE:SSID:BSSID(6 parts):CHAN:SIGNAL:SECURITY
+        if len(parts) >= 11:
+            ssid = parts[1]
+            bssid = ":".join(parts[2:8]).lower()
+            security = parts[-1].upper()
+    if ssid in {"<unknown ssid>", "unknown", "0x"}:
+        ssid = ""
+    scanned = networks
+    if scanned is None and (ssid or bssid):
+        scanned, _ = scan_wifi()
+    for net in scanned or []:
+        if (bssid and net.bssid.lower() == bssid) or (ssid and net.ssid == ssid):
+            ssid = net.ssid or ssid
+            bssid = net.bssid or bssid
+            security = (net.security or security).upper()
+            break
+    if not ssid:
+        return {"connected": False, "ssid": None, "bssid": bssid or None,
+                "security": None, "error": "No currently connected WiFi was detected."}
+    qr_security = "NOPASS" if security in {"", "OPEN", "--", "NONE"} else ("WEP" if "WEP" in security and "WPA" not in security else "WPA")
+    return {"connected": True, "ssid": ssid, "bssid": bssid or None,
+            "security": qr_security, "detected_security": security or None}
+
+
 def create_wifi_qr(ssid: str, password: str, security: str = "WPA") -> dict[str, Any]:
     payload = wifi_qr_payload(ssid, password, security)
-    result: dict[str, Any] = {"payload": payload, "image_path": None}
+    result: dict[str, Any] = {"ssid": ssid, "security": security.upper(), "image_path": None}
     try:
         import qrcode  # type: ignore
     except ImportError:
-        result["note"] = "qrcode package is not installed; use the payload text with a trusted QR generator, or install qrcode."
+        result["payload"] = payload
+        result["note"] = "qrcode package is not installed. The payload above contains the password; do not share it."
         return result
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     path = REPORTS_DIR / "my_wifi_qr.png"

@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-11  
 Baseline: WiFi Security Toolkit v1.1.0, 21 files  
-Target: Enterprise Edition v2.1.0
+Target: Enterprise Edition v2.1.1
 
 ## Phase 1 — Existing codebase inspection
 
