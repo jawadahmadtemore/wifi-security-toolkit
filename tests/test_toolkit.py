@@ -155,9 +155,9 @@ class V11Tests(unittest.TestCase):
         self.assertGreaterEqual(check_password_strength(password)["score"], 70)
         self.assertEqual(wifi_qr_payload("Home;WiFi", "p@ss:word"), r"WIFI:T:WPA;S:Home\;WiFi;P:p@ss\:word;;")
 
-    def test_languages(self):
-        self.assertEqual(set(TEXT), {"en", "ps", "fa"})
-        self.assertNotEqual(t("scanner", "ps"), t("scanner", "en"))
+    def test_english_labels(self):
+        self.assertEqual(t("scanner"), "WiFi Scanner")
+        self.assertNotIn("language", TEXT)
 
     def test_html_and_pdf_report(self):
         data = {

@@ -1,8 +1,10 @@
-"""Generate Markdown, JSON, HTML, and PDF security reports."""
+"""Enterprise report engine: Markdown, JSON, HTML, PDF, and CSV."""
 
 from __future__ import annotations
 
+import csv
 import html
+import io
 import json
 import textwrap
 from datetime import datetime, timezone
@@ -12,7 +14,11 @@ from typing import Any, Optional
 from .advanced import channel_recommendation, enrich_devices, save_scan_history
 from .common import REPORTS_DIR, detect_platform, dependency_status
 from .device_discovery import discover_devices
+from .core import VERSION, dependency_report
+from .database import ToolkitDatabase
 from .network_analyzer import network_information, run_diagnostics
+from .network_intelligence import dns_analyzer, ipv6_analysis, network_topology, wireless_adapter_info
+from .security_assessment import configuration_audit, dns_security_check, firewall_audit
 from .router_checker import check_router
 from .security_audit import audit_networks
 from .wifi_scanner import scan_wifi
@@ -23,20 +29,18 @@ def collect_report_data(
     include_router: bool = True,
 ) -> dict[str, Any]:
     networks, scan_messages = scan_wifi()
+    database = ToolkitDatabase()
+    database.record_scan([network.to_dict() for network in networks])
     data: dict[str, Any] = {
-        "title": "WiFi Security Toolkit Report",
+        "title": "WiFi Security Toolkit Enterprise Report",
+        "version": VERSION,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "authorized_use_notice": (
             "This report is for networks you own or have explicit permission to assess. "
             "No passwords or credentials are included."
         ),
         "system": detect_platform(),
-        "dependencies": dependency_status(
-            [
-                "python3", "ping", "ip", "nmcli", "iw", "iwlist",
-                "termux-wifi-scaninfo", "termux-wifi-connectioninfo",
-            ]
-        ),
+        "dependencies": dependency_report(),
         "network": network_information(),
         "wifi_scan": {
             "messages": scan_messages,
@@ -46,13 +50,68 @@ def collect_report_data(
         "channel_recommendation": channel_recommendation(networks),
         "scan_history": save_scan_history(networks),
         "diagnostics": run_diagnostics(),
+        "ipv6": ipv6_analysis(),
+        "dns_analysis": dns_analyzer(),
+        "dns_security": dns_security_check(),
+        "wireless_adapter": wireless_adapter_info(),
+        "firewall_audit": firewall_audit(),
+        "configuration_audit": configuration_audit(),
+        "device_inventory": database.list_devices(),
+        "database_summary": database.summary(),
+        "recent_events": database.list_events(limit=20),
+        "vulnerability_history": database.vulnerability_history(limit=20),
     }
+    data["risk_summary"] = build_risk_summary(data)
     if include_router:
         data["router_check"] = check_router()
     if include_devices:
         devices, messages = discover_devices()
-        data["connected_devices"] = {"messages": messages, "devices": enrich_devices(devices)}
+        enriched = enrich_devices(devices)
+        inventory_result = database.upsert_devices(enriched, mark_known=False)
+        data["connected_devices"] = {"messages": messages, "devices": enriched, "inventory_result": inventory_result}
+        data["device_inventory"] = database.list_devices()
+    data["topology"] = network_topology(data.get("connected_devices", {}).get("devices"))
+    data["risk_summary"] = build_risk_summary(data)
     return data
+
+
+def build_risk_summary(data: dict[str, Any]) -> dict[str, Any]:
+    findings: list[dict[str, Any]] = []
+    for audit in data.get("wifi_security_audit", {}).get("audits", []):
+        for finding in audit.get("findings", []):
+            findings.append({**finding, "source": f"WiFi:{audit.get('ssid')}"})
+    for section in ("router_check", "firewall_audit", "dns_security", "configuration_audit"):
+        for finding in data.get(section, {}).get("findings", []) if isinstance(data.get(section), dict) else []:
+            findings.append({**finding, "source": section})
+    counts = {level: 0 for level in ("critical", "high", "medium", "low", "good")}
+    for finding in findings:
+        level = str(finding.get("severity", "low")).lower()
+        counts[level if level in counts else "low"] += 1
+    score = max(0, 100 - counts["critical"] * 30 - counts["high"] * 18 - counts["medium"] * 8 - counts["low"] * 3)
+    rating = "Excellent" if score >= 90 else "Good" if score >= 75 else "Needs improvement" if score >= 50 else "Poor"
+    remediation = []
+    for finding in findings:
+        recommendation = finding.get("recommendation")
+        if recommendation and finding.get("severity") != "good" and recommendation not in remediation:
+            remediation.append(recommendation)
+    return {"score": score, "rating": rating, "finding_counts": counts, "findings": findings, "remediation": remediation}
+
+
+def render_csv(data: dict[str, Any]) -> str:
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["section", "item", "severity_or_value", "details", "recommendation"])
+    risk = data.get("risk_summary") or build_risk_summary(data)
+    writer.writerow(["risk_summary", "score", risk.get("score"), risk.get("rating"), ""])
+    for finding in risk.get("findings", []):
+        writer.writerow(["finding", finding.get("source"), finding.get("severity"), finding.get("title"), finding.get("recommendation")])
+    for network in data.get("wifi_scan", {}).get("networks", []):
+        writer.writerow(["wifi_network", network.get("ssid"), network.get("security"), f"BSSID={network.get('bssid')} channel={network.get('channel')} signal={network.get('signal_percent')}%", ""])
+    for device in data.get("connected_devices", {}).get("devices", []):
+        writer.writerow(["connected_device", device.get("ip"), device.get("role"), f"MAC={device.get('mac')} vendor={device.get('vendor')} hostname={device.get('hostname')}", ""])
+    for device in data.get("device_inventory", []):
+        writer.writerow(["device_inventory", device.get("ip"), "known" if device.get("known") else "unknown", f"MAC={device.get('mac')} vendor={device.get('vendor')} last_seen={device.get('last_seen_utc')}", ""])
+    return output.getvalue()
 
 
 def _markdown_value(value: Any) -> str:
@@ -79,8 +138,15 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("")
 
     lines.append("## Dependencies")
-    for name, available in data["dependencies"].items():
-        lines.append(f"- `{name}`: {'available' if available else 'not available'}")
+    dependencies = data.get("dependencies", {})
+    if "commands" in dependencies:
+        for name, available in dependencies.get("commands", {}).items():
+            lines.append(f"- `{name}`: {'available' if available else 'not available'}")
+        for name, available in dependencies.get("python_packages", {}).items():
+            lines.append(f"- Python package `{name}`: {'available' if available else 'not available'}")
+    else:
+        for name, available in dependencies.items():
+            lines.append(f"- `{name}`: {'available' if available else 'not available'}")
     lines.append("")
 
     network = data["network"]
@@ -184,6 +250,38 @@ def render_markdown(data: dict[str, Any]) -> str:
             lines.append("\nNo devices were discovered.")
         lines.append("")
 
+    risk = data.get("risk_summary") or build_risk_summary(data)
+    lines.append("## Risk Assessment Summary")
+    lines.append(f"- Overall score: **{risk.get('score')}/100 ({risk.get('rating')})**")
+    lines.append(f"- Finding counts: `{_markdown_value(risk.get('finding_counts'))}`")
+    lines.append("")
+    lines.append("### Remediation Recommendations")
+    if risk.get("remediation"):
+        for item in risk["remediation"]:
+            lines.append(f"- {item}")
+    else:
+        lines.append("- No remediation items were generated from current findings.")
+    lines.append("")
+
+    if data.get("topology"):
+        lines.append("## Network Topology")
+        lines.append("```text")
+        lines.append(str(data["topology"].get("topology_text", "")))
+        lines.append("```")
+        lines.append("")
+
+    if data.get("device_inventory") is not None:
+        lines.append("## Device Inventory")
+        inventory = data.get("device_inventory") or []
+        if inventory:
+            lines.append("| IP | MAC | Vendor | Known | Last Seen |")
+            lines.append("|---|---|---|---|---|")
+            for device in inventory:
+                lines.append(f"| `{_markdown_value(device.get('ip'))}` | `{_markdown_value(device.get('mac'))}` | {_markdown_value(device.get('vendor'))} | {_markdown_value(device.get('known'))} | {_markdown_value(device.get('last_seen_utc'))} |")
+        else:
+            lines.append("No devices have been saved to inventory yet.")
+        lines.append("")
+
     lines.append("## Diagnostics")
     lines.append("```json")
     lines.append(json.dumps(data["diagnostics"], indent=2, ensure_ascii=False))
@@ -272,7 +370,7 @@ def write_simple_pdf(path: Path, text: str) -> None:
 def generate_report(
     include_devices: bool = False,
     output_dir: Optional[Path] = None,
-) -> tuple[Path, Path, Path, Path, dict[str, Any]]:
+) -> tuple[Path, Path, Path, Path, Path, dict[str, Any]]:
     directory = output_dir or REPORTS_DIR
     directory.mkdir(parents=True, exist_ok=True)
     data = collect_report_data(include_devices=include_devices)
@@ -281,9 +379,11 @@ def generate_report(
     json_path = directory / f"wifi_security_report_{timestamp}.json"
     html_path = directory / f"wifi_security_report_{timestamp}.html"
     pdf_path = directory / f"wifi_security_report_{timestamp}.pdf"
+    csv_path = directory / f"wifi_security_report_{timestamp}.csv"
     markdown = render_markdown(data)
     markdown_path.write_text(markdown, encoding="utf-8")
     json_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     html_path.write_text(render_html(data), encoding="utf-8")
     write_simple_pdf(pdf_path, markdown)
-    return markdown_path, json_path, html_path, pdf_path, data
+    csv_path.write_text(render_csv(data), encoding="utf-8", newline="")
+    return markdown_path, json_path, html_path, pdf_path, csv_path, data

@@ -13,6 +13,7 @@ import argparse
 import getpass
 import json
 import sys
+from pathlib import Path
 from typing import Any, Callable
 
 from modules.common import (
@@ -35,8 +36,23 @@ from modules.advanced import (
     signal_history,
     speed_ping_dns_test,
 )
+from modules.backup import create_backup, restore_backup
+from modules.core import (
+    VERSION,
+    CoreEngine,
+    ModuleSpec,
+    ToolkitError,
+    dependency_report,
+    validate_private_scope,
+)
+from modules.database import ToolkitDatabase
 from modules.device_discovery import discover_devices, display_devices
-from modules.i18n import LANGUAGES, get_language, set_language, t
+from modules.monitoring import monitor_network
+from modules.network_intelligence import enterprise_network_summary, network_topology
+from modules.security_assessment import dns_security_check, firewall_audit, firmware_review, tls_certificate_check
+from modules.ui import TerminalUI
+from modules.vulnerability import lookup_cve
+from modules.i18n import t
 from modules.network_analyzer import display_diagnostics, display_network_information, gateway_detection
 from modules.password_checker import check_password_strength, display_password_result
 from modules.report_generator import generate_report
@@ -45,7 +61,9 @@ from modules.security_audit import audit_networks, display_audit
 from modules.wifi_scanner import display_networks, scan_wifi
 
 
-VERSION = "1.1.0"
+UI = TerminalUI()
+DATABASE = ToolkitDatabase()
+CORE = CoreEngine(database=DATABASE)
 DEPENDENCIES = [
     "python3",
     "ping",
@@ -60,21 +78,9 @@ DEPENDENCIES = [
 
 def banner() -> None:
     platform_info = detect_platform()
-    print(
-        f"{Colors.CYAN}{Colors.BOLD}"
-        + r"""
- __        ___ _____ _   ____                       _ _
- \ \      / (_)_   _(_) / ___|  ___  ___ _   _ _ __(_) |_ _   _
-  \ \ /\ / /| | | | | | \___ \ / _ \/ __| | | | '__| | __| | | |
-   \ V  V / | | | | | |  ___) |  __/ (__| |_| | |  | | |_| |_| |
-    \_/\_/  |_| |_| |_| |____/ \___|\___|\__,_|_|  |_|\__|\__, |
-                                                         |___/
-"""
-        + f"                 T O O L K I T  v{VERSION}\n{Colors.RESET}"
-    )
-    print(f"Environment: {Colors.BOLD}{platform_info['environment']}{Colors.RESET}")
-    print(f"{Colors.YELLOW}{t('authorized')}{Colors.RESET}")
-    print(t("no_attack"))
+    UI.banner(VERSION, platform_info["environment"], t("authorized"), t("no_attack"))
+    if not UI.rich_available:
+        UI.warning("Rich is not installed; using the standard-library terminal interface. Run bash install.sh for Rich.")
 
 
 def menu() -> None:
@@ -83,29 +89,31 @@ def menu() -> None:
         ("5", "router"), ("6", "password"), ("7", "diagnostics"), ("8", "report"),
         ("9", "system"), ("10", "selected"), ("11", "signal"), ("12", "channel"),
         ("13", "generator"), ("14", "qr"), ("15", "speed"), ("16", "history"),
-        ("L", "language"),
+        ("17", "topology"), ("18", "inventory"), ("19", "firewall"),
+        ("20", "dns_security"), ("21", "tls"), ("22", "cve"), ("23", "monitor"),
+        ("24", "backup"), ("25", "dependencies"),
     ]
-    print(f"\n{Colors.BOLD}{t('main_menu')}{Colors.RESET}")
-    for number, key in items:
-        print(f"{Colors.GREEN}[{number}]{Colors.RESET} {t(key)}")
-    print(f"{Colors.RED}[0]{Colors.RESET} {t('exit')}\n")
+    UI.menu(t("main_menu"), [(number, t(key)) for number, key in items], t("exit"))
 
 
 def action_wifi_scanner() -> None:
-    print_heading(t("scanner"))
+    UI.heading(t("scanner"))
     networks, messages = scan_wifi()
     display_networks(networks, messages)
     if networks:
+        DATABASE.record_scan([network.to_dict() for network in networks])
+        CORE.events.emit("wifi_scan", {"network_count": len(networks)})
         print_key_values({"scan_history": save_scan_history(networks)})
 
 
 def action_network_analyzer() -> None:
-    print_heading(t("network"))
+    UI.heading(t("network"))
     display_network_information()
+    print_key_values({"enterprise_network": enterprise_network_summary()})
 
 
 def action_security_audit() -> None:
-    print_heading(t("audit"))
+    UI.heading(t("audit"))
     networks, messages = scan_wifi()
     display_networks(networks, messages)
     display_audit(audit_networks(networks))
@@ -120,20 +128,24 @@ def _confirm_authorized(action: str) -> bool:
 
 
 def action_connected_devices() -> None:
-    print_heading(t("devices"))
+    UI.heading(t("devices"))
     if not _confirm_authorized("discover devices"):
         print("Cancelled.")
         return
     devices, messages = discover_devices()
     devices = enrich_devices(devices)
     display_devices(devices, messages)
-    print_key_values({"new_device_check": check_new_devices(devices, update_known=False)})
+    inventory = DATABASE.upsert_devices(devices, mark_known=False)
+    print_key_values({"inventory": inventory, "new_device_check": check_new_devices(devices, update_known=False)})
+    if inventory["new_devices"]:
+        UI.warning(f"New/unknown device alert: {len(inventory['new_devices'])} new device(s) found.")
     if ask_yes_no("Save these as known devices?", default=False):
+        print_key_values(DATABASE.upsert_devices(devices, mark_known=True))
         print_key_values(check_new_devices(devices, update_known=True))
 
 
 def action_router_checker() -> None:
-    print_heading(t("router"))
+    UI.heading(t("router"))
     if not _confirm_authorized("check common router management ports"):
         print("Cancelled.")
         return
@@ -143,7 +155,9 @@ def action_router_checker() -> None:
     print(f"Detected gateway: {gateway or 'not detected'} ({detected.get('confidence')})")
     entered = input("Router IP [Enter = detected]: ").strip()
     if entered:
-        gateway = entered
+        gateway = validate_private_scope(entered)
+    elif gateway:
+        gateway = validate_private_scope(gateway)
     manual_answers: dict[str, bool] = {}
     if ask_yes_no("Answer a short manual router-hardening checklist?", default=True):
         manual_answers = {
@@ -155,10 +169,16 @@ def action_router_checker() -> None:
             "guest_network_separate": ask_yes_no("Do guests/IoT devices use a separate network?"),
         }
     display_router_check(check_router(gateway=gateway, manual_answers=manual_answers))
+    if ask_yes_no("Review router firmware version?", default=False):
+        vendor = input("Router vendor: ").strip()
+        model = input("Router model: ").strip()
+        current = input("Current firmware version: ").strip()
+        latest = input("Latest official version (if known): ").strip()
+        print_key_values({"firmware_review": firmware_review(vendor, model, current, latest)})
 
 
 def action_password_checker() -> None:
-    print_heading(t("password"))
+    UI.heading(t("password"))
     print("Your password is hidden while typing, analyzed locally, and never saved.")
     try:
         password = getpass.getpass("Enter password to check: ")
@@ -169,36 +189,38 @@ def action_password_checker() -> None:
 
 
 def action_diagnostics() -> None:
-    print_heading(t("diagnostics"))
+    UI.heading(t("diagnostics"))
     display_diagnostics()
 
 
 def action_report() -> None:
-    print_heading(t("report"))
+    UI.heading(t("report"))
     include_devices = False
     if ask_yes_no("Include connected-device discovery in the report?", default=False):
         include_devices = _confirm_authorized("discover devices for the report")
-    markdown_path, json_path, html_path, pdf_path, _ = generate_report(include_devices=include_devices)
+    markdown_path, json_path, html_path, pdf_path, csv_path, _ = generate_report(include_devices=include_devices)
     print(f"{Colors.GREEN}Report created successfully.{Colors.RESET}")
     print(f"Markdown: {markdown_path}")
     print(f"JSON:     {json_path}")
     print(f"HTML:     {html_path}")
     print(f"PDF:      {pdf_path}")
+    print(f"CSV:      {csv_path}")
 
 
 def action_system_information() -> None:
-    print_heading(t("system"))
+    UI.heading(t("system"))
     print_key_values(detect_platform())
     print(f"\n{Colors.BOLD}Dependency check:{Colors.RESET}")
     for name, available in dependency_status(DEPENDENCIES).items():
         status = f"{Colors.GREEN}available{Colors.RESET}" if available else f"{Colors.RED}missing{Colors.RESET}"
         print(f"  {name:<32} {status}")
+    print_key_values({"enterprise_core": CORE.status(), "database": DATABASE.summary()})
     print("\nIf required tools are missing, run: bash install.sh")
 
 
 
 def action_selected_network() -> None:
-    print_heading(t("selected"))
+    UI.heading(t("selected"))
     networks, messages = scan_wifi()
     display_networks(networks, messages)
     if not networks:
@@ -213,22 +235,25 @@ def action_selected_network() -> None:
 
 
 def action_signal_history() -> None:
-    print_heading(t("signal"))
+    UI.heading(t("signal"))
     print("Taking 5 samples. Android may throttle scans; this can take a few seconds.")
     result = signal_history(samples=5, delay_seconds=2)
     print_key_values({"summary": result["summary"]})
 
 
 def action_channel() -> None:
-    print_heading(t("channel"))
+    UI.heading(t("channel"))
     networks, messages = scan_wifi()
     display_networks(networks, messages)
     print_key_values(channel_recommendation(networks))
 
 
 def action_password_generator() -> None:
-    print_heading(t("generator"))
-    entered = input("Length [20]: ").strip()
+    UI.heading(t("generator"))
+    try:
+        entered = input("Length [20]: ").strip()
+    except EOFError:
+        entered = ""
     length = int(entered) if entered.isdigit() else 20
     password = generate_password(length)
     print(f"\nGenerated password: {Colors.BOLD}{password}{Colors.RESET}")
@@ -237,26 +262,36 @@ def action_password_generator() -> None:
 
 
 def action_wifi_qr() -> None:
-    print_heading(t("qr"))
+    UI.heading(t("qr"))
     print("Enter only your own WiFi details. The password is used locally to create the QR payload/image.")
-    ssid = input("WiFi name (SSID): ").strip()
+    try:
+        ssid = input("WiFi name (SSID): ").strip()
+    except EOFError:
+        print("SSID is required.")
+        return
     if not ssid:
         print("SSID is required.")
         return
-    password = getpass.getpass("WiFi password: ")
-    security = input("Security [WPA/WEP/nopass, default WPA]: ").strip() or "WPA"
+    try:
+        password = getpass.getpass("WiFi password: ")
+    except EOFError:
+        password = ""
+    try:
+        security = input("Security [WPA/WEP/nopass, default WPA]: ").strip() or "WPA"
+    except EOFError:
+        security = "WPA"
     print_key_values(create_wifi_qr(ssid, password, security))
 
 
 def action_speed() -> None:
-    print_heading(t("speed"))
+    UI.heading(t("speed"))
     if not ask_yes_no("This uses about 1 MB of data. Continue?", default=True):
         return
     print_key_values(speed_ping_dns_test())
 
 
 def action_history() -> None:
-    print_heading(t("history"))
+    UI.heading(t("history"))
     networks, messages = scan_wifi()
     display_networks(networks, messages)
     if networks:
@@ -265,23 +300,137 @@ def action_history() -> None:
         devices, device_messages = discover_devices()
         devices = enrich_devices(devices)
         display_devices(devices, device_messages)
-        print_key_values({"new_device_check": check_new_devices(devices, update_known=False)})
+        inventory = DATABASE.upsert_devices(devices, mark_known=False)
+        print_key_values({"inventory": inventory, "new_device_check": check_new_devices(devices, update_known=False)})
         if ask_yes_no("Save these as known devices?", default=False):
+            print_key_values(DATABASE.upsert_devices(devices, mark_known=True))
             print_key_values(check_new_devices(devices, update_known=True))
 
 
-def action_language() -> None:
-    print_heading(t("language"))
-    print("[1] English")
-    print("[2] پښتو")
-    print("[3] دری")
-    choice = input("Select language: ").strip()
-    language = {"1": "en", "2": "ps", "3": "fa", "en": "en", "ps": "ps", "fa": "fa"}.get(choice.lower())
-    if not language:
-        print("Invalid language.")
+
+def action_topology() -> None:
+    UI.heading(t("topology"))
+    devices = None
+    if ask_yes_no("Include authorized connected-device discovery?", default=False):
+        if not _confirm_authorized("discover devices for topology"):
+            return
+        found, messages = discover_devices()
+        devices = enrich_devices(found)
+        display_devices(devices, messages)
+        DATABASE.upsert_devices(devices, mark_known=False)
+    topology = network_topology(devices)
+    print(topology["topology_text"])
+    print_key_values({key: value for key, value in topology.items() if key != "topology_text"})
+
+
+def action_inventory() -> None:
+    UI.heading(t("inventory"))
+    devices = DATABASE.list_devices()
+    if devices:
+        UI.table(
+            "Device Inventory",
+            ["IP", "MAC", "Vendor", "Hostname", "Known", "Last Seen"],
+            [
+                [d.get("ip"), d.get("mac"), d.get("vendor"), d.get("hostname"), d.get("known"), d.get("last_seen_utc")]
+                for d in devices
+            ],
+        )
+    else:
+        UI.warning("No devices in inventory yet. Run Connected Devices with authorization first.")
+    print_key_values({"database": DATABASE.summary(), "recent_history": DATABASE.device_history(limit=20)})
+
+
+def action_firewall() -> None:
+    UI.heading(t("firewall"))
+    result = firewall_audit()
+    if not result.get("supported"):
+        UI.unsupported("Firewall configuration audit", result.get("alternative"))
+    print_key_values(result)
+
+
+def action_dns_security() -> None:
+    UI.heading(t("dns_security"))
+    hostname = input("Hostname [example.com]: ").strip() or "example.com"
+    print_key_values(dns_security_check(hostname))
+
+
+def action_tls() -> None:
+    UI.heading(t("tls"))
+    hostname = input("Hostname (example: example.com): ").strip()
+    if not hostname:
+        UI.error("Hostname is required.")
         return
-    set_language(language)
-    print(f"Language saved: {LANGUAGES[language]}")
+    print_key_values(tls_certificate_check(hostname))
+
+
+def action_cve() -> None:
+    UI.heading(t("cve"))
+    query = input("CVE ID or vendor/product keyword: ").strip()
+    if not query:
+        UI.error("CVE ID or keyword is required.")
+        return
+    result = lookup_cve(query, database=DATABASE)
+    print_key_values(result)
+    print_key_values({"vulnerability_history": DATABASE.vulnerability_history(limit=10)})
+
+
+def action_monitor(duration: float = 60, interval: float = 5, include_devices: bool = False, authorized: bool = False) -> None:
+    UI.heading(t("monitor"))
+    if include_devices and not authorized:
+        authorized = _confirm_authorized("discover devices during monitoring")
+        if not authorized:
+            include_devices = False
+    result = monitor_network(
+        duration_seconds=duration,
+        interval_seconds=interval,
+        include_devices=include_devices,
+        authorized=authorized,
+        database=DATABASE,
+        event_manager=CORE.events,
+    )
+    print_key_values(result)
+
+
+def action_backup() -> None:
+    UI.heading(t("backup"))
+    print("[1] Create backup")
+    print("[2] Restore backup")
+    choice = input("Select [1/2]: ").strip()
+    if choice == "1":
+        print_key_values(create_backup())
+    elif choice == "2":
+        path = input("Backup ZIP path: ").strip()
+        if not path:
+            UI.error("Backup path is required.")
+            return
+        if ask_yes_no("Restore will overwrite matching config/data/reports/logs files. Continue?", default=False):
+            print_key_values(restore_backup(Path(path).expanduser()))
+    else:
+        UI.error("Invalid backup option.")
+
+
+def action_dependencies() -> None:
+    UI.heading(t("dependencies"))
+    print_key_values(dependency_report())
+
+
+def register_enterprise_modules() -> None:
+    specs = [
+        ModuleSpec("topology", "Network topology", action_topology),
+        ModuleSpec("inventory", "Device inventory", action_inventory),
+        ModuleSpec("firewall", "Firewall audit", action_firewall),
+        ModuleSpec("dns-security", "DNS security checker", action_dns_security),
+        ModuleSpec("tls", "TLS certificate checker", action_tls),
+        ModuleSpec("cve", "CVE lookup", action_cve),
+        ModuleSpec("monitor", "Live network monitor", action_monitor),
+        ModuleSpec("backup", "Backup/restore", action_backup),
+        ModuleSpec("dependencies", "Dependency checker", action_dependencies),
+    ]
+    for spec in specs:
+        CORE.modules.register(spec)
+
+
+register_enterprise_modules()
 
 
 ACTIONS: dict[str, Callable[[], None]] = {
@@ -301,7 +450,19 @@ ACTIONS: dict[str, Callable[[], None]] = {
     "14": action_wifi_qr,
     "15": action_speed,
     "16": action_history,
-    "l": action_language,
+    "17": action_topology,
+    "18": action_inventory,
+    "19": action_firewall,
+    "20": action_dns_security,
+    "21": action_tls,
+    "22": action_cve,
+    "23": lambda: action_monitor(
+        duration=float(input("Duration seconds [60]: ").strip() or 60),
+        interval=float(input("Interval seconds [5]: ").strip() or 5),
+        include_devices=ask_yes_no("Include authorized new-device checks?", default=False),
+    ),
+    "24": action_backup,
+    "25": action_dependencies,
 }
 
 
@@ -310,7 +471,7 @@ def interactive() -> int:
     while True:
         menu()
         try:
-            choice = input(f"{Colors.CYAN}{t('select')} [0-16/L]: {Colors.RESET}").strip().lower()
+            choice = input(f"{Colors.CYAN}{t('select')} [0-25]: {Colors.RESET}").strip().lower()
         except (EOFError, KeyboardInterrupt):
             print("\nGoodbye.")
             return 0
@@ -320,7 +481,7 @@ def interactive() -> int:
             return 0
         action = ACTIONS.get(choice)
         if action is None:
-            print(f"{Colors.RED}Invalid option. Choose 0-16 or L.{Colors.RESET}")
+            print(f"{Colors.RED}Invalid option. Choose 0-25.{Colors.RESET}")
             continue
         try:
             action()
@@ -344,7 +505,7 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--router", action="store_true", help="Check your own router/gateway")
     group.add_argument("--password-check", action="store_true", help="Check password strength locally")
     group.add_argument("--diagnostics", action="store_true", help="Run network diagnostics")
-    group.add_argument("--report", action="store_true", help="Generate Markdown and JSON reports")
+    group.add_argument("--report", action="store_true", help="Generate Markdown, JSON, HTML, PDF, and CSV reports")
     group.add_argument("--system", action="store_true", help="Show system and dependency information")
     group.add_argument("--selected-audit", action="store_true", help="Select a scanned WiFi network for detailed audit")
     group.add_argument("--signal-history", action="store_true", help="Take repeated signal samples")
@@ -353,13 +514,26 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--wifi-qr", action="store_true", help="Create QR payload/image for your own WiFi")
     group.add_argument("--speed-test", action="store_true", help="Run ping, DNS, and approximate download test")
     group.add_argument("--history", action="store_true", help="Save/compare scan history and optionally check new devices")
+    group.add_argument("--monitor", action="store_true", help="Run bounded live network monitoring")
+    group.add_argument("--topology", action="store_true", help="Show text network topology")
+    group.add_argument("--inventory", action="store_true", help="Show SQLite device inventory")
+    group.add_argument("--firewall", action="store_true", help="Audit host firewall configuration where supported")
+    group.add_argument("--dns-security", nargs="?", const="example.com", metavar="HOST", help="Check DNS security for HOST")
+    group.add_argument("--tls-check", metavar="HOST", help="Check SSL/TLS certificate for HOST")
+    group.add_argument("--cve", metavar="ID_OR_KEYWORD", help="Look up CVE ID or keyword in NVD")
+    group.add_argument("--backup", action="store_true", help="Create a safe backup ZIP")
+    group.add_argument("--restore", metavar="PATH", help="Restore a toolkit backup ZIP")
+    group.add_argument("--csv-report", action="store_true", help="Generate reports including CSV export")
+    group.add_argument("--dependencies", action="store_true", help="Show dependency report")
     parser.add_argument(
         "--yes-authorized",
         action="store_true",
         help="Confirm authorization for --devices or --router in non-interactive use",
     )
     parser.add_argument("--router-ip", help="Manual router/gateway IP for --router")
-    parser.add_argument("--language", choices=["en", "ps", "fa"], help="Set interface language")
+    parser.add_argument("--duration", type=float, default=60, help="Monitor duration in seconds")
+    parser.add_argument("--interval", type=float, default=5, help="Monitor interval in seconds")
+    parser.add_argument("--monitor-devices", action="store_true", help="Include device discovery in monitor (requires --yes-authorized)")
     parser.add_argument(
         "--include-devices",
         action="store_true",
@@ -372,10 +546,6 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
-        if args.language:
-            set_language(args.language)
-            print(f"Language saved: {LANGUAGES[args.language]}")
-            return 0
         if args.scan:
             action_wifi_scanner()
         elif args.network:
@@ -389,25 +559,27 @@ def main(argv: list[str] | None = None) -> int:
             devices, messages = discover_devices()
             devices = enrich_devices(devices)
             display_devices(devices, messages)
-            print_key_values({"new_device_check": check_new_devices(devices, update_known=False)})
+            print_key_values({"inventory": DATABASE.upsert_devices(devices, mark_known=False), "new_device_check": check_new_devices(devices, update_known=False)})
         elif args.router:
             if not args.yes_authorized:
                 print("Refusing router check without --yes-authorized confirmation.", file=sys.stderr)
                 return 2
-            display_router_check(check_router(gateway=args.router_ip))
+            gateway = validate_private_scope(args.router_ip) if args.router_ip else None
+            display_router_check(check_router(gateway=gateway))
         elif args.password_check:
             action_password_checker()
         elif args.diagnostics:
             action_diagnostics()
-        elif args.report:
+        elif args.report or args.csv_report:
             if args.include_devices and not args.yes_authorized:
                 print("Device discovery in a report requires --yes-authorized.", file=sys.stderr)
                 return 2
-            markdown_path, json_path, html_path, pdf_path, _ = generate_report(include_devices=args.include_devices)
+            markdown_path, json_path, html_path, pdf_path, csv_path, _ = generate_report(include_devices=args.include_devices)
             print(f"Markdown report: {markdown_path}")
             print(f"JSON report: {json_path}")
             print(f"HTML report: {html_path}")
             print(f"PDF report: {pdf_path}")
+            print(f"CSV report: {csv_path}")
         elif args.system:
             action_system_information()
         elif args.selected_audit:
@@ -431,13 +603,49 @@ def main(argv: list[str] | None = None) -> int:
                 devices, device_messages = discover_devices()
                 devices = enrich_devices(devices)
                 display_devices(devices, device_messages)
-                print_key_values({"new_device_check": check_new_devices(devices, update_known=False)})
+                print_key_values({"inventory": DATABASE.upsert_devices(devices, mark_known=False), "new_device_check": check_new_devices(devices, update_known=False)})
+        elif args.monitor:
+            if args.monitor_devices and not args.yes_authorized:
+                print("Monitor device discovery requires --yes-authorized.", file=sys.stderr)
+                return 2
+            action_monitor(args.duration, args.interval, args.monitor_devices, args.yes_authorized)
+        elif args.topology:
+            devices = None
+            if args.yes_authorized:
+                found, messages = discover_devices()
+                devices = enrich_devices(found)
+                display_devices(devices, messages)
+                DATABASE.upsert_devices(devices, mark_known=False)
+            topology = network_topology(devices)
+            print(topology["topology_text"])
+            print_key_values({key: value for key, value in topology.items() if key != "topology_text"})
+        elif args.inventory:
+            action_inventory()
+        elif args.firewall:
+            action_firewall()
+        elif args.dns_security:
+            print_key_values(dns_security_check(args.dns_security))
+        elif args.tls_check:
+            print_key_values(tls_certificate_check(args.tls_check))
+        elif args.cve:
+            print_key_values(lookup_cve(args.cve, database=DATABASE))
+        elif args.backup:
+            print_key_values(create_backup())
+        elif args.restore:
+            print_key_values(restore_backup(Path(args.restore).expanduser()))
+        elif args.dependencies:
+            action_dependencies()
         else:
             return interactive()
     except KeyboardInterrupt:
         print("\nCancelled.")
         return 130
+    except ToolkitError as exc:
+        CORE.logger.error("cli_error", {"error": str(exc)})
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
     except Exception as exc:
+        CORE.logger.error("unexpected_error", {"error": str(exc)})
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

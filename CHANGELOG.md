@@ -1,22 +1,32 @@
 # Changelog
 
+## v2.0.1
+
+- Simplified to an English-only interface and documentation.
+- Legacy configuration values are normalized automatically.
+
+## v2.0.0 — Enterprise Edition
+
+- Added core engine, module manager, configuration manager, audit logging, event manager, validation, and authorization/scope checks.
+- Added SQLite database for device inventory/history, scans, events, vulnerability history, and monitor samples.
+- Added Rich terminal UI with standard-library fallback and small-screen menu.
+- Added network topology, IPv6 analysis, DNS analyzer, and wireless adapter information.
+- Added device inventory, manufacturer/randomized-MAC detection, and new/unknown device alerts.
+- Added firewall audit, DNS security checker, SSL/TLS certificate checker, configuration audit, and firmware review.
+- Added NVD CVE lookup, CVSS categorization, advisory references, patch recommendations, and history.
+- Added bounded live monitoring for gateway, latency, bandwidth, DNS changes, optional authorized device checks, and event logging.
+- Added backup/restore with manifest, checksums, secret exclusion, and safe path validation.
+- Added CSV reports, risk summary, and remediation recommendations.
+- Improved installer; added requirements-termux.txt, uninstall.sh, and update.sh.
+- Added CONTRIBUTING.md, SECURITY.md, LICENSE, release notes, audit/design document, menu sample, and GitHub Actions CI.
+- Expanded automated tests with mocked CVE/monitoring/network behavior.
+
 ## v1.1.0
 
-- Fixed Android/Termux gateway detection with route parsing, Android properties, and a clearly labelled inferred private-subnet fallback.
-- Added DNS note when Android hides DNS server addresses.
-- Fixed Termux installer package handling; removed the unavailable `iputils` package and installs packages separately.
-- Hid inactive Android/system interfaces in Network Analyzer.
-- WiFi Scanner retries once and shows current connection details when Android returns an empty scan cache.
-- Added Pashto, Dari, and English menus (`L` in the menu or `--language ps|fa|en`).
-- Added selected-network detailed audit without password guessing or connection attempts.
-- Added signal history and channel recommendation.
-- Added device vendor/randomized-MAC detection, known-device saving, and new-device checks.
-- Added manual router IP entry and `--router-ip`.
-- Added strong password generator.
-- Added own-WiFi QR payload and optional QR image when the `qrcode` package is available.
-- Added ping/DNS/approximate download speed test.
-- Added scan-history saving and comparison.
-- Reports now include Markdown, JSON, HTML, and PDF, plus channel recommendation and device vendor data.
+- Gateway/DNS/interface/installer/scanner fixes.
+- Menu improvements, selected-network audit, signal history, channel recommendation.
+- Device vendor/new-device check, manual router IP, password generator, own-WiFi QR.
+- Speed/ping/DNS test, scan history, Markdown/JSON/HTML/PDF reports.
 
 ## v1.0.0
 

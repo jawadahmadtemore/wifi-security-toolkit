@@ -1,7 +1,11 @@
 {
   "authorized_use_only": true,
+  "database_path": "data/toolkit.db",
   "device_discovery_max_hosts": 254,
+  "language": "en",
+  "log_level": "INFO",
+  "monitor_duration_seconds": 60,
+  "monitor_interval_seconds": 5,
   "notes": "No passwords, tokens, or credentials should be stored in this file.",
-  "report_directory": "reports",
-  "language": "en"
+  "report_directory": "reports"
 }

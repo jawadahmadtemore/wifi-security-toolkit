@@ -1,0 +1,37 @@
+========================================================================
+           WiFi Security Toolkit — Enterprise Edition v2.0.1            
+========================================================================
+Environment: Ubuntu Linux
+Authorized use only: assess networks you own or have explicit permission to test.
+No password cracking, deauthentication, handshake capture, or packet injection.
+[!] Rich is not installed; using the standard-library terminal interface. Run bash install.sh for Rich.
+
+Main Menu
+[1] WiFi Scanner
+[2] Network Analyzer
+[3] WiFi Security Audit
+[4] Connected Devices
+[5] Router Security Checker
+[6] Password Strength Checker
+[7] Network Diagnostics
+[8] Generate Security Report
+[9] System Information
+[10] Select WiFi / Detailed Audit
+[11] Signal History
+[12] Channel Recommendation
+[13] Strong Password Generator
+[14] My WiFi QR Code
+[15] Speed / Ping / DNS Test
+[16] Scan History / New Device Check
+[17] Network Topology
+[18] Device Inventory
+[19] Firewall Audit
+[20] DNS Security Checker
+[21] SSL/TLS Certificate Checker
+[22] CVE / Vulnerability Lookup
+[23] Live Network Monitor
+[24] Backup / Restore
+[25] Dependency Checker
+[0] Exit
+
+Select an option [0-25]: Goodbye. Stay safe and test only authorized networks.

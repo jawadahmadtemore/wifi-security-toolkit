@@ -11,4 +11,12 @@ __all__ = [
     "report_generator",
     "advanced",
     "i18n",
+    "core",
+    "database",
+    "ui",
+    "network_intelligence",
+    "security_assessment",
+    "vulnerability",
+    "monitoring",
+    "backup",
 ]

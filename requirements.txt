@@ -1,3 +1,2 @@
-# No third-party Python packages are required.
-# The toolkit uses only the Python 3 standard library.
-# System tools are installed by install.sh where available.
+rich>=13.7,<15
+qrcode>=7.4,<9

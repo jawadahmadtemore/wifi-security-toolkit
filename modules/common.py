@@ -176,7 +176,7 @@ def ask_yes_no(question: str, default: bool = False) -> bool:
         return False
     if not answer:
         return default
-    return answer in {"y", "yes", "هو", "بلي", "بلی"}
+    return answer in {"y", "yes"}
 
 
 def pause() -> None:

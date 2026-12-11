@@ -1,39 +1,323 @@
-# WiFi Security Toolkit
+# WiFi Security Toolkit — Enterprise Edition
 
-A defensive, modular WiFi and local-network security toolkit for:
+![Version](https://img.shields.io/badge/version-2.0.1-blue)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-- Android Termux
-- Kali Linux
-- Ubuntu Linux
-- Debian Linux
+A defensive, terminal-only WiFi and local-network security toolkit for
+Android Termux, Kali Linux, Ubuntu, and Debian. It provides authorized WiFi
+scanning, network intelligence, device inventory, router/firewall/DNS/TLS
+assessment, CVE lookup, bounded monitoring, backup/restore, and professional
+reports.
 
-It uses Python 3 standard library only. System tools such as Termux:API,
-NetworkManager, `iw`, `iwlist`, `ip`, and `ping` are used when available.
+> **Authorized use only.** Use this project only on networks you own or have
+> explicit permission to assess. It does not crack or guess passwords, harvest
+> credentials, deauthenticate clients, create evil-twin networks, intercept
+> traffic, or attack third-party networks.
 
-> **Authorized use only:** Use this toolkit only on networks you own or have
-> explicit permission to assess. It does not crack passwords, capture
-> handshakes, deauthenticate clients, perform packet injection, or attack
-> third-party networks.
+Repository placeholder:
+
+```text
+https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit
+```
 
 ## Features
 
-1. **WiFi Scanner** — SSID, BSSID, channel, frequency, signal, and security type where the OS exposes them.
-2. **Network Analyzer** — hostname, local IPs, gateway, DNS, interfaces, and current WiFi information.
-3. **WiFi Security Audit** — detects Open, WEP, legacy WPA, TKIP, visible WPS, congested channels, and duplicate SSIDs with different security.
-4. **Connected Devices** — discovers devices on your own private IPv4 LAN using ping and ARP/neighbor data.
-5. **Router Security Checker** — checks a small set of common router ports and provides a manual hardening checklist.
-6. **Password Strength Checker** — local-only password policy analysis; passwords are never saved or transmitted.
-7. **Network Diagnostics** — gateway ping, DNS lookup, DNS server reachability, and internet TCP check.
-8. **Security Report** — creates Markdown and JSON reports in `reports/`.
-9. **System Information** — detects Termux/Kali/Ubuntu/Debian and checks dependencies.
-10. **Select WiFi / Detailed Audit** — choose a scanned network for detailed defensive analysis. No password guessing.
-11. **Signal History** — repeated signal samples and averages.
-12. **Channel Recommendation** — recommends less congested 2.4 GHz and 5 GHz channels.
-13. **Strong Password Generator** — local generation with `secrets`.
-14. **My WiFi QR Code** — QR payload and optional PNG for your own WiFi.
-15. **Speed / Ping / DNS Test** — gateway ping, DNS lookup, and approximate 1 MB download test.
-16. **Scan History / New Device Check** — compares scans and identifies devices not saved as known.
-17. **Pashto / Dari / English menus** — press `L` in the menu.
+### Network and WiFi intelligence
+
+- WiFi scan: SSID, BSSID, channel, frequency, signal, encryption.
+- Selected-network detailed security audit.
+- Signal history and channel recommendation.
+- Local IPv4/IPv6, gateway, DNS, interfaces, current WiFi.
+- Wireless adapter information where the OS exposes it.
+- Text network topology.
+- DNS analyzer and DNS security checker.
+
+### Device intelligence
+
+- Authorized private-LAN device discovery.
+- MAC vendor and randomized-MAC detection.
+- Hostname detection.
+- SQLite device inventory and history.
+- New/unknown device alerts and known-device marking.
+
+### Security assessment
+
+- WPA/WPA2/WPA3/WEP/TKIP/WPS configuration audit.
+- Router management-port and hardening checklist.
+- Host firewall audit for UFW, firewalld, nftables, and iptables where supported.
+- SSL/TLS certificate, expiry, SAN, protocol, cipher, and fingerprint check.
+- Firmware version review with official advisory guidance.
+- Weak-encryption and configuration warnings.
+
+### Vulnerability management
+
+- NVD CVE lookup by exact CVE ID or keyword/product.
+- CVSS score, severity category, vector, CWE weaknesses, references/advisories.
+- Patch and mitigation recommendations.
+- SQLite vulnerability history.
+- Optional `NVD_API_KEY` environment variable; the key is never stored or logged.
+
+An open port or service banner alone is never treated as proof of a
+vulnerability. Confirm vendor, model, version, and configuration first.
+
+### Monitoring and utilities
+
+- Bounded live monitoring: gateway availability, latency, bandwidth counters,
+  DNS changes, optional authorized new-device checks, event logging.
+- Password strength checker and strong password generator.
+- Own-WiFi QR payload/image.
+- Speed, ping, and DNS test.
+- Backup/restore with manifest, SHA-256 checks, and safe path validation.
+- System and dependency checker.
+- English-only interface and documentation.
+- Rich terminal UI with automatic standard-library fallback for small screens
+  and constrained Termux installs.
+
+### Reporting
+
+Reports are generated as:
+
+- Markdown
+- JSON
+- HTML
+- PDF
+- CSV
+
+Reports include risk score, finding counts, remediation recommendations,
+topology, device inventory, channel recommendation, diagnostics, recent
+events, and vulnerability history. Passwords and API keys are not included.
+
+## Screenshot
+
+Terminal menu sample: [`docs/assets/menu.txt`](docs/assets/menu.txt)
+
+```text
+WiFi Security Toolkit — Enterprise Edition v2.0.1
+[1] WiFi Scanner
+[2] Network Analyzer
+[3] WiFi Security Audit
+[4] Connected Devices
+[5] Router Security Checker
+...
+[17] Network Topology
+[18] Device Inventory
+[19] Firewall Audit
+[20] DNS Security Checker
+[21] SSL/TLS Certificate Checker
+[22] CVE / Vulnerability Lookup
+[23] Live Network Monitor
+[24] Backup / Restore
+[25] Dependency Checker
+[L] Language
+[0] Exit
+```
+
+## Supported platforms
+
+| Platform | Support | Notes |
+|---|---|---|
+| Android Termux | Yes | Requires Termux:API app, WiFi + Location, and location permission for scans. Firewall/adapter details are limited. |
+| Kali Linux | Yes | NetworkManager/`iw` where available; some scans/firewall checks may need permissions. |
+| Ubuntu | Yes | Virtual environment is created by installer. |
+| Debian | Yes | Virtual environment is created by installer. |
+
+Unsupported capabilities display:
+
+```text
+[NOT SUPPORTED ON THIS PLATFORM]
+```
+
+Android normally does not provide monitor mode or packet injection in Termux.
+This toolkit does not require them.
+
+## Installation
+
+### Android Termux
+
+Install **Termux** and **Termux:API** from the same source; F-Droid is
+recommended. Copy the ZIP to Downloads, then run:
+
+```bash
+termux-setup-storage
+cd ~/storage/downloads
+pkg install -y unzip
+unzip -o WIFI-SECURITY-TOOLKIT-v2.0.1.zip
+cp -r WIFI-SECURITY-TOOLKIT ~/
+cd ~/WIFI-SECURITY-TOOLKIT
+bash install.sh
+python main.py
+```
+
+For WiFi scanning:
+
+1. Turn WiFi on.
+2. Turn Location on.
+3. Grant Location permission to Termux:API.
+4. Run `python main.py --scan`.
+
+### Kali Linux
+
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+cd wifi-security-toolkit
+chmod +x install.sh
+./install.sh
+.venv/bin/python main.py
+```
+
+### Ubuntu
+
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+cd wifi-security-toolkit
+chmod +x install.sh
+./install.sh
+.venv/bin/python main.py
+```
+
+### Debian
+
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/wifi-security-toolkit.git
+cd wifi-security-toolkit
+chmod +x install.sh
+./install.sh
+.venv/bin/python main.py
+```
+
+### Update
+
+Git checkout:
+
+```bash
+bash update.sh
+```
+
+ZIP/update package in Termux:
+
+```bash
+cd ~/WIFI-SECURITY-TOOLKIT
+unzip -o ~/storage/downloads/WIFI-SECURITY-TOOLKIT-v2.0.1-update.zip
+bash install.sh
+python main.py
+```
+
+Configuration, database, reports, logs, and backups are preserved.
+
+### Uninstall
+
+```bash
+bash uninstall.sh
+```
+
+This removes only `.venv` and Python caches. It does not delete source,
+configuration, database, reports, logs, or backups.
+
+## Quick start
+
+```bash
+python main.py --version
+python main.py --system
+python main.py --dependencies
+python main.py --scan
+python main.py --network
+python main.py --audit
+python main.py --topology
+python main.py --report
+```
+
+On Linux after installation, replace `python` with `.venv/bin/python` if the
+virtual environment is not activated.
+
+## All commands
+
+```text
+python main.py
+python main.py --help
+python main.py --version
+python main.py --scan
+python main.py --network
+python main.py --audit
+python main.py --devices --yes-authorized
+python main.py --router --yes-authorized
+python main.py --router --router-ip 192.168.1.1 --yes-authorized
+python main.py --password-check
+python main.py --diagnostics
+python main.py --report
+python main.py --csv-report
+python main.py --report --include-devices --yes-authorized
+python main.py --system
+python main.py --selected-audit
+python main.py --signal-history
+python main.py --channel
+python main.py --generate-password
+python main.py --wifi-qr
+python main.py --speed-test
+python main.py --history
+python main.py --history --yes-authorized
+python main.py --monitor --duration 60 --interval 5
+python main.py --monitor --duration 60 --interval 5 --monitor-devices --yes-authorized
+python main.py --topology
+python main.py --topology --yes-authorized
+python main.py --inventory
+python main.py --firewall
+python main.py --dns-security example.com
+python main.py --tls-check example.com
+python main.py --cve CVE-2021-44228
+python main.py --cve "router model firmware"
+python main.py --backup
+python main.py --restore backups/wifi_security_toolkit_backup_YYYYMMDD_HHMMSS.zip
+python main.py --dependencies
+```
+
+## Usage examples
+
+### Authorized device inventory
+
+```bash
+python main.py --devices --yes-authorized
+python main.py --inventory
+```
+
+### Monitor gateway/DNS/bandwidth for two minutes
+
+```bash
+python main.py --monitor --duration 120 --interval 5
+```
+
+### Monitor with authorized new-device checks
+
+```bash
+python main.py --monitor --duration 120 --interval 10 --monitor-devices --yes-authorized
+```
+
+### TLS and CVE checks
+
+```bash
+python main.py --tls-check example.com
+python main.py --cve CVE-2021-44228
+```
+
+Optional NVD API key, set only in the current shell environment:
+
+```bash
+export NVD_API_KEY="your-key-here"
+python main.py --cve CVE-2021-44228
+unset NVD_API_KEY
+```
+
+Never commit an API key to Git.
+
+### Backup and restore
+
+```bash
+python main.py --backup
+python main.py --restore backups/wifi_security_toolkit_backup_YYYYMMDD_HHMMSS.zip
+```
+
+Backups include configuration, SQLite data, reports, and logs. Secrets,
+tokens, private keys, source code, and virtual environments are excluded.
 
 ## Project structure
 
@@ -41,194 +325,106 @@ NetworkManager, `iw`, `iwlist`, `ip`, and `ping` are used when available.
 WIFI-SECURITY-TOOLKIT/
 ├── main.py
 ├── install.sh
+├── uninstall.sh
+├── update.sh
 ├── requirements.txt
+├── requirements-termux.txt
 ├── README.md
-├── PASHTO_GUIDE.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── LICENSE
+├── .github/workflows/ci.yml
+├── docs/
+│   ├── AUDIT_ENTERPRISE.md
+│   ├── RELEASE_NOTES_v2.0.1.md
+│   └── assets/menu.txt
 ├── modules/
-│   ├── __init__.py
+│   ├── core.py
+│   ├── database.py
+│   ├── ui.py
 │   ├── common.py
 │   ├── wifi_scanner.py
 │   ├── network_analyzer.py
+│   ├── network_intelligence.py
 │   ├── security_audit.py
+│   ├── security_assessment.py
 │   ├── device_discovery.py
 │   ├── router_checker.py
 │   ├── password_checker.py
+│   ├── vulnerability.py
+│   ├── monitoring.py
+│   ├── backup.py
 │   ├── report_generator.py
 │   ├── advanced.py
 │   └── i18n.py
+├── config/settings.json
+├── data/
+├── logs/
+├── backups/
 ├── reports/
-├── config/
-│   └── settings.json
 └── tests/
-    └── test_toolkit.py
+    ├── test_toolkit.py
+    └── test_enterprise.py
 ```
 
-## Linux installation: Kali, Ubuntu, Debian
+## Dependencies
 
-```bash
-cd WIFI-SECURITY-TOOLKIT
-chmod +x install.sh
-./install.sh
-python3 main.py
-```
+Python 3.10+ and:
 
-The installer uses `apt-get` and may ask for your sudo password. It installs:
+- `rich` — professional terminal UI; fallback UI works without it.
+- `qrcode` — optional WiFi QR PNG generation; payload text works without it.
 
-- `python3`
-- `iproute2`
-- `iputils-ping`
-- `dnsutils`
-- `wireless-tools`
-- `iw`
-- `network-manager`
+System tools where available:
 
-Some Linux WiFi scans require NetworkManager permission or `sudo`, depending
-on the distribution and wireless driver.
-
-## Android Termux installation
-
-First install **Termux** and **Termux:API** from the same source. F-Droid is
-recommended so both apps use matching signatures.
-
-Copy the ZIP file to your phone's **Downloads** folder, then run:
-
-```bash
-cd ~/storage/downloads
-unzip -o WIFI-SECURITY-TOOLKIT.zip
-cp -r WIFI-SECURITY-TOOLKIT ~/
-cd ~/WIFI-SECURITY-TOOLKIT
-bash install.sh
-python main.py
-```
-
-If `~/storage/downloads` does not exist, run:
-
-```bash
-termux-setup-storage
-```
-
-Then allow storage permission and repeat the commands.
-
-For WiFi scanning on Android:
-
-1. Turn **WiFi** on.
-2. Turn **Location** on.
-3. Grant **Location permission** to the Termux:API app.
-4. Run `python main.py --scan`.
-
-Android normally blocks monitor mode and packet injection in Termux. This
-toolkit does not need those features. If Android or the phone manufacturer
-blocks scan results, the toolkit will explain the limitation instead of
-inventing results.
-
-## Usage
-
-Interactive menu:
-
-```bash
-python3 main.py
-```
-
-On Termux, `python main.py` also works after installation.
-
-Command-line examples:
-
-```bash
-python3 main.py --system
-python3 main.py --scan
-python3 main.py --network
-python3 main.py --audit
-python3 main.py --diagnostics
-python3 main.py --password-check
-python3 main.py --report
-python3 main.py --selected-audit
-python3 main.py --signal-history
-python3 main.py --channel
-python3 main.py --generate-password
-python3 main.py --wifi-qr
-python3 main.py --speed-test
-python3 main.py --history
-python3 main.py --language ps
-```
-
-Device discovery and router checking require explicit authorization
-confirmation:
-
-```bash
-python3 main.py --devices --yes-authorized
-python3 main.py --router --yes-authorized
-python3 main.py --router --router-ip 192.168.0.1 --yes-authorized
-python3 main.py --report --include-devices --yes-authorized
-```
-
-## Reports
-
-Reports are saved in:
-
-```text
-reports/wifi_security_report_YYYYMMDD_HHMMSS.md
-reports/wifi_security_report_YYYYMMDD_HHMMSS.json
-reports/wifi_security_report_YYYYMMDD_HHMMSS.html
-reports/wifi_security_report_YYYYMMDD_HHMMSS.pdf
-```
-
-Reports do not include passwords. They may include SSIDs, BSSIDs, local IP
-addresses, MAC addresses, hostnames, gateway, and DNS information, so share
-them carefully.
-
-To copy reports to Android Downloads from Termux:
-
-```bash
-cp reports/*.md ~/storage/downloads/
-cp reports/*.json ~/storage/downloads/
-```
-
-## Security recommendations
-
-- Use WPA3-Personal where supported; otherwise WPA2-AES only.
-- Use a unique WiFi passphrase of at least 16 characters.
-- Disable WPS PIN mode.
-- Change the router administrator password; do not reuse the WiFi password.
-- Disable remote/WAN administration, Telnet, FTP, and unused UPnP.
-- Update router firmware from the official manufacturer source.
-- Put guests and untrusted IoT devices on a separate guest network.
-- Choose a less congested 5 GHz or 6 GHz channel when available.
-
-## Legal WiFi lab idea
-
-For safe practice, use your own spare router that is not connected to the
-internet:
-
-1. Create test SSIDs with Open, WPA2, and WPA3 settings one at a time.
-2. Run `--scan` and `--audit` after each change.
-3. Compare the scores and recommendations.
-4. Test router hardening settings such as WPS off, HTTPS admin, and guest network separation.
-5. Generate a report before and after hardening.
-
-Never test a neighbor's, school's, company's, or public network without
-explicit written permission from its owner/administrator.
+- Termux: `python`, `iproute2`, `dnsutils`, `termux-api`, Android `ping`.
+- Linux: `python3`, `python3-venv`, `python3-pip`, `iproute2`,
+  `iputils-ping`, `dnsutils`, `wireless-tools`, `iw`, `network-manager`.
 
 ## Troubleshooting
 
-### Termux says `termux-wifi-scaninfo` is missing
-
-Install the Termux:API Android app, then run:
-
-```bash
-pkg install termux-api
-```
-
 ### Termux scan returns no networks
 
-- Enable WiFi.
-- Enable Android Location.
-- Grant Location permission to Termux:API.
-- Wait a few seconds and retry; Android throttles WiFi scans.
-- Some manufacturers restrict background WiFi scanning.
+Enable WiFi and Location, grant Location permission to Termux:API, wait 30
+seconds for Android scan throttling, and retry:
 
-### Linux scan returns no networks
+```bash
+python main.py --scan
+termux-wifi-scaninfo
+```
 
-Check that WiFi is enabled and NetworkManager is running:
+### Rich is missing
+
+The toolkit automatically uses the standard-library UI. Install dependencies:
+
+```bash
+bash install.sh
+```
+
+### Gateway or DNS shows None on Android
+
+Android may hide route/DNS details from Termux. The toolkit tries route data,
+Android properties, and a clearly labelled inferred private-subnet gateway
+candidate. Confirm the router address in Android WiFi details or the router
+admin page.
+
+### Firewall audit is unsupported
+
+Termux cannot expose Android host firewall configuration. On Linux, UFW,
+firewalld, nftables, or iptables may require sudo to read full rules. The
+toolkit does not escalate privileges automatically.
+
+### CVE lookup fails or is rate-limited
+
+Check internet access. NVD may rate-limit anonymous requests; wait or set
+`NVD_API_KEY` in the environment. Offline CVE results are not fabricated.
+
+### Device discovery misses devices
+
+Some devices block ping, sleep, randomize MAC addresses, or are isolated by
+the access point. Check the router client list for authoritative inventory.
+
+### Linux WiFi scan returns no networks
 
 ```bash
 nmcli radio wifi
@@ -236,46 +432,29 @@ nmcli dev status
 nmcli dev wifi list --rescan yes
 ```
 
-If `iw` reports permission denied, try NetworkManager first. Running the
-toolkit with `sudo` may help on some systems, but only do that on your own
-computer and after reviewing the code.
-
-### Device discovery misses a phone or computer
-
-Some devices block ICMP ping, sleep aggressively, or use client isolation.
-Check the router's connected-client page for the authoritative list.
-
-### Router check cannot detect the gateway
-
-Connect to your own WiFi/LAN, disable VPN temporarily if it hides local
-routes, and run:
-
-```bash
-python3 main.py --network
-```
-
-### `python` command not found on Linux
-
-Use:
-
-```bash
-python3 main.py
-```
-
-## Tests
+## Testing
 
 ```bash
 python3 -m unittest discover -s tests -v
+python3 -m pytest -q
+bash -n install.sh uninstall.sh update.sh
 ```
 
-## Limitations
+Pytest is optional for local use; tests are written to run under both pytest
+and unittest. CI installs pytest.
 
-- WiFi scan fields depend on Android, driver, NetworkManager, and permissions.
-- WPS detection is only reported when the operating system exposes it.
-- Device discovery is limited to a private IPv4 subnet of at most 254 hosts.
-- Router port checks use normal TCP connections to a small set of common ports; closed/filtered ports cannot always be distinguished.
-- Password entropy is an estimate, not a guarantee.
+## Security disclaimer
+
+This is a defensive assessment and education tool. Only scan, monitor, or
+audit networks and devices you own or have explicit permission to assess.
+Reports may contain SSIDs, BSSIDs, IP/MAC addresses, hostnames, topology, and
+inventory data; store and share them carefully.
+
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports should follow
+[`SECURITY.md`](SECURITY.md).
 
 ## License
 
-Use and modify for lawful, defensive security assessment and education.
+MIT License. See [`LICENSE`](LICENSE).
