@@ -3,5 +3,5 @@
   "device_discovery_max_hosts": 254,
   "notes": "No passwords, tokens, or credentials should be stored in this file.",
   "report_directory": "reports",
-  "language": "ps"
+  "language": "en"
 }
